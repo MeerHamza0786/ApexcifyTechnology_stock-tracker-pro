@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Investment Results - Stock Tracker{% endblock %}
+
+{% block head %}
+{{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Pass portfolio data from Flask to JavaScript
+    window.portfolioData = {
+        details: {{ result.details|tojson|safe }},
+        total: {{ result.total|tojson|safe }},
+        count: {{ result.count|tojson|safe }},
+        total_shares: {{ result.total_shares|tojson|safe }},
+        avg_value: {{ result.avg_value|tojson|safe }},
+        timestamp: {{ result.timestamp|tojson|safe }}
+    };
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>📊 Portfolio Analysis Results</h2>
+    <p class="subtitle">Generated on {{ result.timestamp }}</p>
+</div>
+
+<!-- Summary Cards -->
+<div class="result-summary fade-in">
+    <div class="summary-card total-card">
+        <div class="summary-icon">💼</div>
+        <div class="summary-content">
+            <div class="summary-label">Total Portfolio Value</div>
+            <div class="summary-value" id="animated-total">${{ "%.2f"|format(result.total|float) }}</div>
+        </div>
+    </div>
+    <div class="summary-card count-card">
+        <div class="summary-icon">📈</div>
+        <div class="summary-content">
+            <div class="summary-label">Total Positions</div>
+            <div class="summary-value">{{ result.count|int }}</div>
+        </div>
+    </div>
+    <div class="summary-card shares-card">
+        <div class="summary-icon">🎯</div>
+        <div class="summary-content">
+            <div class="summary-label">Total Shares</div>
+            <div class="summary-value">{{ "%.2f"|format(result.total_shares|float) }}</div>
+        </div>
+    </div>
+    <div class="summary-card avg-card">
+        <div class="summary-icon">📊</div>
+        <div class="summary-content">
+            <div class="summary-label">Avg Position Size</div>
+            <div class="summary-value">${{ "%.2f"|format(result.avg_value|float) }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs Navigation -->
+<div class="tabs-container slide-up">
+    <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="breakdown">
+            <span>📋</span> Breakdown
+        </button>
+        <button class="tab-btn" data-tab="allocation">
+            <span>🥧</span> Allocation
+        </button>
+        <button class="tab-btn" data-tab="analysis">
+            <span>📊</span> Analysis
+        </button>
+    </div>
+</div>
+
+<!-- Tab Content: Breakdown -->
+<div class="card tab-content active slide-up" id="breakdown-tab">
+    <h3 class="card-title">
+        <span class="title-icon">💎</span>
+        Investment Breakdown
+    </h3>
+    <div class="table-container">
+        <table class="results-table">
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th>Quantity</th>
+                    <th>Price per Share</th>
+                    <th>Total Value</th>
+                    <th>Allocation</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in result.details %}
+                <tr class="table-row-animated" style="animation-delay: {{ loop.index0 * 0.05 }}s;">
+                    <td class="symbol-cell">
+                        <span class="symbol-badge">{{ item.symbol }}</span>
+                    </td>
+                    <td>{{ "%.4f"|format(item.quantity|float) }}</td>
+                    <td>${{ "%.2f"|format(item.price|float) }}</td>
+                    <td class="value-cell">${{ "%.2f"|format(item.value|float) }}</td>
+                    <td>
+                        <div class="allocation-bar-container">
+                            <div class="allocation-bar" style="width: {{ '%.2f'|format(item.allocation|default(0)|float) }}%;"></div>
+                            <span class="allocation-text">{{ "%.2f"|format(item.allocation|default(0)|float) }}%</span>
+                        </div>
+                    </td>
+                    <td>
+                        <button class="icon-btn" onclick="highlightRow(this)" title="Highlight">
+                            ⭐
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="total-row">
+                    <td colspan="3"><strong>Total Portfolio Value</strong></td>
+                    <td class="value-cell"><strong>${{ "%.2f"|format(result.total|float) }}</strong></td>
+                    <td><strong>100.00%</strong></td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<!-- Tab Content: Allocation Chart -->
+<div class="card tab-content slide-up" id="allocation-tab" style="display:none;">
+    <h3 class="card-title">
+        <span class="title-icon">🥧</span>
+        Portfolio Allocation
+    </h3>
+    <div class="chart-container">
+        <canvas id="allocation-chart"></canvas>
+    </div>
+    <div class="allocation-legend" id="allocation-legend">
+        {% for item in result.details %}
+        <div class="legend-item">
+            {% set hue = (loop.index0 * 360 / result.count)|int %}
+            <span class="legend-color" style="background-color: hsl({{ hue }}, 70%, 60%);"></span>
+            <span class="legend-label">{{ item.symbol }}</span>
+            <span class="legend-value">{{ "%.2f"|format(item.allocation|float) }}%</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Tab Content: Analysis -->
+<div class="card tab-content slide-up" id="analysis-tab" style="display:none;">
+    <h3 class="card-title">
+        <span class="title-icon">📈</span>
+        Portfolio Analysis
+    </h3>
+    <div class="analysis-grid">
+        <div class="analysis-card">
+            <div class="analysis-icon">📊</div>
+            <div class="analysis-content">
+                <div class="analysis-label">Largest Position</div>
+                <div class="analysis-value" id="largest-position">-</div>
+                <div class="analysis-detail" id="largest-detail">-</div>
+            </div>
+        </div>
+        <div class="analysis-card">
+            <div class="analysis-icon">📉</div>
+            <div class="analysis-content">
+                <div class="analysis-label">Smallest Position</div>
+                <div class="analysis-value" id="smallest-position">-</div>
+                <div class="analysis-detail" id="smallest-detail">-</div>
+            </div>
+        </div>
+        <div class="analysis-card">
+            <div class="analysis-icon">⚖️</div>
+            <div class="analysis-content">
+                <div class="analysis-label">Diversification Score</div>
+                <div class="analysis-value" id="diversification-score">-</div>
+                <div class="analysis-detail">Based on position count and allocation</div>
+            </div>
+        </div>
+        <div class="analysis-card">
+            <div class="analysis-icon">💰</div>
+            <div class="analysis-content">
+                <div class="analysis-label">Portfolio Concentration</div>
+                <div class="analysis-value" id="concentration">-</div>
+                <div class="analysis-detail">Top 3 holdings percentage</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Export Section -->
+<div class="card slide-up">
+    <h3 class="card-title">
+        <span class="title-icon">📥</span>
+        Export Portfolio Report
+    </h3>
+    <p class="export-description">Download your investment report in your preferred format for analysis and record-keeping.</p>
+    
+    <div class="export-grid">
+        <form method="POST" action="{{ url_for('export_txt') }}" class="export-form">
+            <input type="hidden" name="details" value='{{ result.details|tojson|safe }}'>
+            <input type="hidden" name="total" value="{{ result.total }}">
+            <input type="hidden" name="timestamp" value="{{ result.timestamp }}">
+            <button type="submit" class="btn btn-export">
+                <span class="btn-icon">📄</span>
+                <div class="btn-content">
+                    <div class="btn-title">Plain Text</div>
+                    <div class="btn-subtitle">Readable format</div>
+                </div>
+            </button>
+        </form>
+        
+        <form method="POST" action="{{ url_for('export_csv') }}" class="export-form">
+            <input type="hidden" name="details" value='{{ result.details|tojson|safe }}'>
+            <input type="hidden" name="total" value="{{ result.total }}">
+            <input type="hidden" name="timestamp" value="{{ result.timestamp }}">
+            <button type="submit" class="btn btn-export">
+                <span class="btn-icon">📊</span>
+                <div class="btn-content">
+                    <div class="btn-title">CSV File</div>
+                    <div class="btn-subtitle">Excel compatible</div>
+                </div>
+            </button>
+        </form>
+        
+        <form method="POST" action="{{ url_for('export_json') }}" class="export-form">
+            <input type="hidden" name="details" value='{{ result.details|tojson|safe }}'>
+            <input type="hidden" name="total" value="{{ result.total }}">
+            <input type="hidden" name="timestamp" value="{{ result.timestamp }}">
+            <button type="submit" class="btn btn-export">
+                <span class="btn-icon">🔧</span>
+                <div class="btn-content">
+                    <div class="btn-title">JSON Data</div>
+                    <div class="btn-subtitle">API format</div>
+                </div>
+            </button>
+        </form>
+        
+        <button type="button" class="btn btn-export" onclick="printReport()">
+            <span class="btn-icon">🖨️</span>
+            <div class="btn-content">
+                <div class="btn-title">Print Report</div>
+                <div class="btn-subtitle">Physical copy</div>
+            </div>
+        </button>
+    </div>
+</div>
+
+<!-- Actions -->
+<div class="card slide-up">
+    <div class="action-buttons">
+        <a href="{{ url_for('index') }}" class="btn btn-primary">
+            <span class="btn-icon">➕</span>
+            Calculate Another Portfolio
+        </a>
+        <button type="button" class="btn btn-secondary" onclick="sharePortfolio()">
+            <span class="btn-icon">🔗</span>
+            Share Results
+        </button>
+    </div>
+</div>
+
+<!-- Add Chart.js for allocation chart -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Pass data to JavaScript -->
+<script>
+const portfolioData = JSON.parse('{{ result|tojson|safe }}');
+</script>
+
+<!-- Load custom JavaScript -->
+<script src="{{ url_for('static', filename='js/results.js') }}"></script>
+{% endblock %}

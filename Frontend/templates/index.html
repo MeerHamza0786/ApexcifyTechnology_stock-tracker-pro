@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Tracker - Professional Investment Calculator{% endblock %}
+
+{% block content %}
+<div class="page-header fade-in">
+    <h2>Calculate Your Stock Investment</h2>
+    <p class="subtitle">Real-time portfolio valuation with {{ stock_count }} available stocks</p>
+</div>
+
+<!-- Quick Stats -->
+<div class="quick-stats fade-in">
+    <div class="stat-card">
+        <span class="stat-icon">📊</span>
+        <div class="stat-content">
+            <div class="stat-label">Available Stocks</div>
+            <div class="stat-value">{{ stock_count }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <span class="stat-icon">🏢</span>
+        <div class="stat-content">
+            <div class="stat-label">Sectors</div>
+            <div class="stat-value" id="sector-count">-</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <span class="stat-icon">💰</span>
+        <div class="stat-content">
+            <div class="stat-label">Avg Stock Price</div>
+            <div class="stat-value" id="avg-price">-</div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Input Card -->
+<div class="card slide-up">
+    <form method="POST" action="{{ url_for('calculate') }}" class="stock-form" id="stock-form">
+        <div class="form-group">
+            <label for="stocks" class="form-label">
+                <span class="label-icon">📝</span>
+                Stock Holdings
+                <span class="label-hint">Format: SYMBOL:QUANTITY (e.g., AAPL:10,TSLA:5)</span>
+            </label>
+            <div class="input-wrapper">
+                <textarea 
+                    id="stocks" 
+                    name="stocks" 
+                    class="form-input form-textarea" 
+                    placeholder="AAPL:10, TSLA:5, MSFT:3"
+                    rows="5"
+                    required
+                    autocomplete="off"
+                ></textarea>
+                <div class="input-status" id="input-status"></div>
+            </div>
+            <div class="form-help">
+                <p><strong>💡 Quick Tips:</strong></p>
+                <ul>
+                    <li>Enter stock symbol followed by colon and quantity</li>
+                    <li>Separate multiple stocks with commas, spaces, or new lines</li>
+                    <li>Example: <code>AAPL:10, TSLA:5, MSFT:3</code></li>
+                    <li>Decimals are supported: <code>GOOGL:2.5</code></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="calculate-btn">
+                <span class="btn-icon">💰</span>
+                Calculate Investment
+                <span class="btn-loader" style="display:none;">
+                    <span class="spinner"></span>
+                </span>
+            </button>
+            <button type="reset" class="btn btn-secondary" id="clear-btn">
+                <span class="btn-icon">🔄</span>
+                Clear
+            </button>
+            <button type="button" class="btn btn-info" id="sample-btn">
+                <span class="btn-icon">✨</span>
+                Load Sample
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Stock Browser with Search -->
+<div class="card slide-up" style="animation-delay: 0.1s;">
+    <div class="card-header-flex">
+        <h3 class="card-title">
+            <span class="title-icon">🏪</span>
+            Available Stocks
+        </h3>
+        <div class="search-box">
+            <input type="text" 
+                   id="stock-search" 
+                   placeholder="Search stocks..." 
+                   class="search-input">
+            <span class="search-icon">🔍</span>
+        </div>
+    </div>
+    
+    <!-- Sector Filter -->
+    <div class="sector-filter" id="sector-filter">
+        <button class="sector-btn active" data-sector="all">All Stocks</button>
+    </div>
+    
+    <div class="stocks-grid" id="stocks-grid">
+        {% for symbol, data in stocks.items() %}
+        <div class="stock-item" 
+             data-symbol="{{ symbol }}" 
+             data-name="{{ data.name }}" 
+             data-sector="{{ data.sector }}"
+             data-price="{{ data.price }}">
+            <div class="stock-header">
+                <span class="stock-symbol">{{ symbol }}</span>
+                <span class="stock-sector-tag">{{ data.sector }}</span>
+            </div>
+            <div class="stock-name">{{ data.name }}</div>
+            <div class="stock-footer">
+                <span class="stock-price">${{ "%.2f"|format(data.price) }}</span>
+                <button class="stock-add-btn" 
+                        data-symbol="{{ symbol }}" 
+                        title="Add to portfolio">
+                    <span>+</span>
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div id="no-results" class="no-results" style="display:none;">
+        <span class="no-results-icon">🔍</span>
+        <p>No stocks found matching your search.</p>
+    </div>
+    
+    <p class="info-text">
+        <span class="info-icon">ℹ️</span>
+        Stock prices are for demonstration purposes only. Real-time data coming soon!
+    </p>
+</div>
+
+<!-- How to Use Guide -->
+<div class="card info-card slide-up" style="animation-delay: 0.2s;">
+    <h3 class="card-title">
+        <span class="title-icon">📖</span>
+        How to Use This Calculator
+    </h3>
+    <div class="info-list">
+        <div class="info-item">
+            <span class="info-number">1</span>
+            <div>
+                <strong>Browse Available Stocks</strong>
+                <p>Use the search bar or filter by sector to find stocks. Click the + button to quickly add them to your portfolio.</p>
+            </div>
+        </div>
+        <div class="info-item">
+            <span class="info-number">2</span>
+            <div>
+                <strong>Enter Your Holdings</strong>
+                <p>Type your stock symbols and quantities in the format shown. The system validates your input in real-time.</p>
+            </div>
+        </div>
+        <div class="info-item">
+            <span class="info-number">3</span>
+            <div>
+                <strong>Calculate & Analyze</strong>
+                <p>Click "Calculate Investment" to see your total portfolio value, allocation breakdown, and detailed statistics.</p>
+            </div>
+        </div>
+        <div class="info-item">
+            <span class="info-number">4</span>
+            <div>
+                <strong>Export Your Results</strong>
+                <p>Download your portfolio report in TXT, CSV, JSON, or HTML format for your records and further analysis.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Live Preview Modal -->
+<div id="preview-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Portfolio Preview</h3>
+            <button class="modal-close" id="close-preview">&times;</button>
+        </div>
+        <div class="modal-body" id="preview-content">
+            <!-- Populated by JavaScript -->
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
